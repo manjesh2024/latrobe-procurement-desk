@@ -152,10 +152,10 @@
             </button>
           </div>
 
-          <!-- Google Sheet Sync Status & Settings -->
+          <!-- Google Sheet Sync Controls (Status pill & Copy Team Link hidden from toolbar) -->
           <div class="inline-flex items-center gap-1.5">
             <button id="sheetSyncBtn" type="button" onclick="openSheetModal()"
-              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
+              class="hidden items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
               title="Configure Google Sheet storage">
               <span id="sheetSyncDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
               <span id="sheetSyncLabel">Connect Google Sheet</span>
@@ -168,7 +168,7 @@
               </svg>
             </button>
             <button id="sheetShareBtn" type="button" onclick="copyTeamShareLink()"
-              class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
+              class="hidden items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
               title="Copy auto-connected link to share with coworkers">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
@@ -704,7 +704,8 @@
       const hasUrl = Boolean(getSheetUrl());
 
       if (refreshBtn) refreshBtn.classList.toggle('hidden', !hasUrl);
-      if (shareBtn) shareBtn.classList.toggle('hidden', !hasUrl);
+      if (btn) btn.classList.add('hidden');
+      if (shareBtn) shareBtn.classList.add('hidden');
       if (disconnectBtn) disconnectBtn.classList.toggle('hidden', !hasUrl);
       if (teamShareSection) {
         teamShareSection.classList.toggle('hidden', !hasUrl);
@@ -714,28 +715,24 @@
       }
 
       if (!hasUrl || state === 'unconfigured') {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        label.textContent = 'Connect Google Sheet';
-        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (label) label.textContent = 'Connect Google Sheet';
         if (refreshIcon) refreshIcon.classList.remove('animate-spin');
         if (modalStatus && detailMsg) modalStatus.textContent = detailMsg;
         return;
       }
 
       if (state === 'syncing') {
-        dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse';
-        label.textContent = 'Syncing Sheet...';
-        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse';
+        if (label) label.textContent = 'Syncing Sheet...';
         if (refreshIcon) refreshIcon.classList.add('animate-spin');
       } else if (state === 'synced') {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        label.textContent = 'Sheet Connected';
-        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100/70 text-emerald-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (label) label.textContent = 'Sheet Connected';
         if (refreshIcon) refreshIcon.classList.remove('animate-spin');
       } else if (state === 'error') {
-        dot.className = 'w-2 h-2 rounded-full bg-red-500';
-        label.textContent = 'Sheet Sync Error';
-        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100/70 text-red-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+        if (label) label.textContent = 'Sheet Sync Error';
         if (refreshIcon) refreshIcon.classList.remove('animate-spin');
       }
 
