@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Latrobe Procurement & Requisition Desk</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- SheetJS for direct .xlsx export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Smooth Blinking / Pulsing Red Escalation Animation for HR */
+    @keyframes hrEscalationPulse {
+      0%, 100% {
+        background-color: #dc2626;
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65);
+        transform: scale(1);
+      }
+      50% {
+        background-color: #991b1b;
+        box-shadow: 0 0 18px 4px rgba(220, 38, 38, 0.45);
+        transform: scale(1.003);
+      }
+    }
+
+    @keyframes badgeBlink {
+      0%, 100% {
+        opacity: 1;
+        background-color: #dc2626;
+        color: #ffffff;
+      }
+      50% {
+        opacity: 0.45;
+        background-color: #fee2e2;
+        color: #991b1b;
+      }
+    }
+
+    .hr-banner-blink {
+      animation: hrEscalationPulse 1.6s infinite ease-in-out;
+    }
+
+    .hr-badge-blink {
+      animation: badgeBlink 1.2s infinite ease-in-out;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Native modal dialog scroll containment & backdrop */
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background-color: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- LIVE HR ESCALATION ALERT BANNER (Dynamic) -->
+  <div id="hrEscalationBanner" class="hidden hr-banner-blink text-white px-4 py-3 border-b border-red-800 sticky top-0 z-50 transition-all">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/20 shrink-0 mt-0.5 sm:mt-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </span>
+        <div class="text-sm leading-snug">
+          <span class="font-extrabold uppercase tracking-wider bg-white text-red-700 px-2 py-0.5 rounded text-xs mr-2">HR Escalation Alert</span>
+          <span id="hrEscalationText" class="font-semibold"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+        <button onclick="filterDelayedFromBanner()" class="px-3 py-1.5 bg-white text-red-700 hover:bg-red-50 font-bold text-xs rounded-lg shadow-sm transition cursor-pointer">
+          View Delayed Items (<span id="bannerDelayedCount">0</span>)
+        </button>
+        <button onclick="sendBulkHrEscalationEmail()" class="px-3 py-1.5 bg-red-950/60 hover:bg-red-950 text-white border border-white/30 font-semibold text-xs rounded-lg transition cursor-pointer">
+          Email HR Alert
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP APPLICATION HEADER -->
+  <header class="bg-white border-b border-slate-200 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-800 flex items-center justify-center text-white font-extrabold text-lg shadow-md">
+            LC
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Latrobe Procurement & Requisition Desk</h1>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Standalone Portal
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500">Direct Employee Requisition, Management Approval & Automated 48-Hr HR Escalation</p>
+          </div>
+        </div>
+
+        <!-- Global Toolbar Actions -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Role / View Switcher Pill -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button id="tabBtnForm" onclick="switchTab('form')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+              + Raise Requirement
+            </button>
+            <button id="tabBtnBoard" onclick="switchTab('board')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-indigo-700 shadow-xs">
+              Management & HR Board
+            </button>
+          </div>
+
+          <!-- Google Sheet Sync Status & Settings -->
+          <div class="inline-flex items-center gap-1.5">
+            <button id="sheetSyncBtn" type="button" onclick="openSheetModal()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
+              title="Configure Google Sheet storage">
+              <span id="sheetSyncDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <span id="sheetSyncLabel">Connect Google Sheet</span>
+            </button>
+            <button id="sheetRefreshBtn" type="button" onclick="loadFromGoogleSheet({ silent: false })"
+              class="hidden p-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 shadow-2xs transition cursor-pointer"
+              title="Refresh rows from Google Sheet" aria-label="Refresh from Google Sheet">
+              <svg id="sheetRefreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Export to Excel Button -->
+          <button onclick="exportToExcel()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            Export to Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: EMPLOYEE REQUIREMENT FORM                                      -->
+    <!-- ===================================================================== -->
+    <section id="viewForm" class="hidden max-w-3xl mx-auto">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-5 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Employee Requirement & Purchase Requisition</h2>
+            <p class="text-xs text-slate-300 mt-0.5">Submit directly to Management. Requests approved but un-ordered after 48 hrs auto-alert HR.</p>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-mono">
+            <span class="text-slate-300">Next ID:</span>
+            <span id="previewTicketId" class="font-bold text-amber-300">REQ-104</span>
+          </div>
+        </div>
+
+        <form id="requisitionForm" onsubmit="handleFormSubmit(event)" class="p-6 space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <!-- Employee Name -->
+            <div>
+              <label for="empName" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Employee Name <span class="text-red-500">*</span>
+              </label>
+              <input type="text" id="empName" required placeholder="e.g., Rohan Verma"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <!-- Department -->
+            <div>
+              <label for="empDept" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Department <span class="text-red-500">*</span>
+              </label>
+              <select id="empDept" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                <option value="IT">IT</option>
+                <option value="Operations">Operations</option>
+                <option value="Accounting">Accounting</option>
+                <option value="Admin">Admin</option>
+                <option value="HR">HR</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Item / Requirement Description -->
+          <div>
+            <label for="itemDesc" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Item / Requirement Description <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="itemDesc" required placeholder="e.g., Dell 27-inch IPS Monitor / Tally Prime Multi-User Renewal / Ergonomic Chair"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <!-- Quantity -->
+            <div>
+              <label for="itemQty" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Quantity <span class="text-red-500">*</span>
+              </label>
+              <input type="number" id="itemQty" min="1" value="1" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+
+            <!-- Urgency -->
+            <div>
+              <label for="itemUrgency" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Urgency Level <span class="text-red-500">*</span>
+              </label>
+              <select id="itemUrgency" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                <option value="Normal">Normal</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+              </select>
+            </div>
+
+            <!-- Required By Date -->
+            <div>
+              <label for="requiredBy" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Required By Date <span class="text-red-500">*</span>
+              </label>
+              <input type="date" id="requiredBy" required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+            </div>
+          </div>
+
+          <!-- Justification / Notes -->
+          <div>
+            <label for="itemNotes" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Business Justification / Vendor Notes
+            </label>
+            <textarea id="itemNotes" rows="3" placeholder="Explain why this requirement is needed, preferred vendor, or project allocation..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"></textarea>
+          </div>
+
+          <!-- Submit Actions -->
+          <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100">
+            <p class="text-xs text-slate-500">
+              Upon submission, ticket routes to Management & logs into the live tracker.
+            </p>
+            <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+              <button type="button" onclick="switchTab('board')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-sm transition cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                Submit Requirement to Management
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Post-Submission Quick Dispatch Card (Shown after creating a ticket) -->
+      <div id="submissionSuccessCard" class="hidden mt-5 bg-emerald-50 border border-emerald-200 rounded-2xl p-5 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold">✓</span>
+              <h3 class="font-bold text-emerald-950 text-sm sm:text-base">
+                Requirement Logged: <span id="lastCreatedId" class="font-mono underline"></span>
+              </h3>
+            </div>
+            <p id="lastCreatedSummary" class="text-xs sm:text-sm text-emerald-800 mt-1"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="btnEmailMgmt" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+              Notify Management via Email
+            </button>
+            <button id="btnCopySummary" type="button" class="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-semibold transition cursor-pointer">
+              Copy Summary for Outlook
+            </button>
+            <button type="button" onclick="switchTab('board')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+              Open Live Tracker →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: MANAGEMENT & HR LIVE TRACKING BOARD                            -->
+    <!-- ===================================================================== -->
+    <section id="viewBoard" class="space-y-6">
+
+      <!-- KPI SUMMARY CARDS -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <!-- Total -->
+        <div onclick="setStatusFilter('ALL')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-300 transition cursor-pointer">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Requests</p>
+          <p id="kpiTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <!-- Pending Approval -->
+        <div onclick="setStatusFilter('Pending Approval')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition cursor-pointer">
+          <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider">Pending Approval</p>
+          <p id="kpiPending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+        <!-- Approved (Awaiting Order) -->
+        <div onclick="setStatusFilter('Approved')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 transition cursor-pointer">
+          <p class="text-xs font-semibold text-blue-700 uppercase tracking-wider">Approved (To Order)</p>
+          <p id="kpiApproved" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+        </div>
+        <!-- Delayed > 2 Days (Blinking Red if > 0) -->
+        <div id="kpiDelayedCard" onclick="setStatusFilter('DELAYED')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs transition cursor-pointer">
+          <div class="flex items-center justify-between">
+            <p id="kpiDelayedLabel" class="text-xs font-bold text-red-700 uppercase tracking-wider">Delayed &gt; 2 Days</p>
+            <span id="kpiDelayedDot" class="hidden w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+          </div>
+          <p id="kpiDelayed" class="text-2xl font-extrabold text-red-600 mt-1">0</p>
+        </div>
+        <!-- Ordered -->
+        <div onclick="setStatusFilter('Ordered')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-400 transition cursor-pointer">
+          <p class="text-xs font-semibold text-indigo-700 uppercase tracking-wider">Ordered</p>
+          <p id="kpiOrdered" class="text-2xl font-extrabold text-indigo-600 mt-1">0</p>
+        </div>
+        <!-- Received -->
+        <div onclick="setStatusFilter('Received')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-400 transition cursor-pointer">
+          <p class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Received</p>
+          <p id="kpiReceived" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- FILTER BAR, SEARCH & DEMO CONTROLS -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3.5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- Status Filter Pills -->
+          <div id="filterPills" class="flex flex-wrap items-center gap-1.5">
+            <button data-filter="ALL" onclick="setStatusFilter('ALL')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition cursor-pointer">
+              All
+            </button>
+            <button data-filter="Pending Approval" onclick="setStatusFilter('Pending Approval')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Pending Approval
+            </button>
+            <button data-filter="Approved" onclick="setStatusFilter('Approved')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Approved
+            </button>
+            <button data-filter="Ordered" onclick="setStatusFilter('Ordered')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Ordered
+            </button>
+            <button data-filter="Received" onclick="setStatusFilter('Received')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Received
+            </button>
+            <button data-filter="Not Ordered" onclick="setStatusFilter('Not Ordered')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+              Not Ordered / On Hold
+            </button>
+            <button data-filter="DELAYED" onclick="setStatusFilter('DELAYED')" class="filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition cursor-pointer">
+              🚨 Delayed &gt; 2 Days
+            </button>
+          </div>
+
+          <!-- Search & Utility Buttons -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:w-64">
+              <input type="text" id="searchInput" oninput="renderBoard()" placeholder="Search ID, employee, item, dept..."
+                class="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+              </svg>
+            </div>
+
+            <button onclick="openClearModal()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-slate-600 text-xs font-semibold transition cursor-pointer" title="Clear sample/existing entries">
+              Clear Sample Data
+            </button>
+            <button onclick="resetDemoData()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer" title="Restore 3 sample entries">
+              Restore Demo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE REQUISITION TABLE -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-4">Ticket & Date</th>
+                <th class="py-3.5 px-4">Employee & Dept</th>
+                <th class="py-3.5 px-4">Item & Qty</th>
+                <th class="py-3.5 px-4">Approval & SLA</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4 min-w-[230px]">Reason / Remarks <span class="text-red-500">(Req. if Delayed / Not Ordered)</span></th>
+                <th class="py-3.5 px-4 text-right">Workflow & Test Actions</th>
+              </tr>
+            </thead>
+            <tbody id="requisitionTableBody" class="divide-y divide-slate-200 text-sm">
+              <!-- Rows injected dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-12 px-4 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-bold text-slate-900">No requisitions match your current filter</h3>
+          <p class="text-xs text-slate-500 mt-1">Raise a new employee requirement or reset filters to view all items.</p>
+          <div class="mt-4 flex justify-center gap-2">
+            <button onclick="setStatusFilter('ALL')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+              Reset Filter
+            </button>
+            <button onclick="switchTab('form')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+              + Raise New Requirement
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CUSTOM CONFIRMATION MODAL (No window.confirm/alert used) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <h3 class="text-base font-bold text-slate-900">Clear All Requisition Data?</h3>
+      <p class="text-xs sm:text-sm text-slate-600 mt-2">
+        This will remove all sample and test entries from your browser storage so you can start fresh with live employee requests.
+      </p>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button onclick="closeClearModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+          Cancel
+        </button>
+        <button onclick="confirmClearAllData()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer">
+          Yes, Clear All Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOOGLE SHEET CONNECTION DIALOG (Native <dialog> with light-dismiss) -->
+  <dialog id="sheetSettingsDialog" closedby="any" aria-labelledby="sheetSettingsTitle"
+    class="m-auto rounded-2xl max-w-xl w-[calc(100%-2rem)] p-0 shadow-2xl border border-slate-200 bg-white text-slate-900">
+    <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3 rounded-t-2xl">
+      <div>
+        <h1 id="sheetSettingsTitle" class="text-base font-bold">Google Sheet Live Storage</h1>
+        <p class="text-xs text-slate-300 mt-0.5">Sync employee requirements, approvals, and HR delays with your Google Sheet</p>
+      </div>
+      <button type="button" onclick="closeSheetModal()" aria-label="Close Google Sheet settings"
+        class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold transition cursor-pointer">
+        ✕
+      </button>
+    </div>
+
+    <div class="p-6 space-y-4">
+      <div>
+        <label for="sheetWebAppUrlInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+          Google Apps Script Web App URL
+        </label>
+        <input type="url" id="sheetWebAppUrlInput" autofocus
+          placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        <p id="sheetModalStatus" class="text-xs text-slate-500 mt-1.5">
+          Paste the deployed Web App URL from Extensions → Apps Script in your Google Sheet.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="saveAndTestSheetUrl()"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer">
+            Save &amp; Connect
+          </button>
+          <button type="button" onclick="pushAllToGoogleSheet()"
+            class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
+            title="Upload all currently visible rows to the Google Sheet">
+            Push Local Rows to Sheet
+          </button>
+        </div>
+        <button id="btnDisconnectSheet" type="button" onclick="disconnectGoogleSheet()"
+          class="hidden px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-semibold transition cursor-pointer">
+          Disconnect
+        </button>
+      </div>
+
+      <details class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+        <summary class="font-semibold text-slate-900 cursor-pointer select-none">
+          How to set up your Google Sheet (1-minute setup)
+        </summary>
+        <ol class="mt-2.5 space-y-1.5 list-decimal list-inside text-slate-600 leading-relaxed">
+          <li>Create or open a Google Sheet and go to <strong>Extensions → Apps Script</strong>.</li>
+          <li>Paste the code from <code class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-mono">google-apps-script.gs</code> into <code class="font-mono">Code.gs</code> and save.</li>
+          <li>Click <strong>Deploy → New deployment → Web app</strong>.</li>
+          <li>Set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, then deploy and authorize.</li>
+          <li>Copy the <code class="font-mono">https://script.google.com/macros/s/.../exec</code> URL and paste it above.</li>
+        </ol>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (STATE, SLA ENGINE, SHEETJS EXPORT, UI RENDER)      -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'latrobe_procurement_requisitions_v1';
+    const SHEET_URL_KEY = 'latrobe_google_sheet_webapp_url_v1';
+    const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+
+    // Application State
+    let requisitions = [];
+    let currentFilter = 'ALL';
+    let sheetSyncState = 'unconfigured'; // 'unconfigured' | 'syncing' | 'synced' | 'error'
+    let sheetLastSyncedAt = null;
+    const reasonSyncTimers = {};
+
+    /**
+     * Google Sheet Configuration & Two-Way Sync Helpers
+     */
+    function getSheetUrl() {
+      try {
+        return (localStorage.getItem(SHEET_URL_KEY) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function setSheetUrl(url) {
+      try {
+        if (url) {
+          localStorage.setItem(SHEET_URL_KEY, url.trim());
+        } else {
+          localStorage.removeItem(SHEET_URL_KEY);
+        }
+      } catch (e) {
+        console.error('Could not save Google Sheet URL:', e);
+      }
+    }
+
+    function parseTimestamp(val) {
+      if (val === null || val === undefined || val === '') return null;
+      if (typeof val === 'number') return isNaN(val) ? null : val;
+      const num = Number(val);
+      if (!isNaN(num) && String(val).trim() !== '') return num;
+      const parsed = Date.parse(String(val));
+      return isNaN(parsed) ? null : parsed;
+    }
+
+    function normalizeRequisition(raw) {
+      return {
+        id: String(raw.id || '').trim(),
+        createdAt: parseTimestamp(raw.createdAt) || Date.now(),
+        employeeName: String(raw.employeeName || ''),
+        department: String(raw.department || 'IT'),
+        item: String(raw.item || ''),
+        quantity: Number(raw.quantity) || 1,
+        urgency: String(raw.urgency || 'Normal'),
+        requiredBy: String(raw.requiredBy || ''),
+        notes: String(raw.notes || ''),
+        status: String(raw.status || 'Pending Approval'),
+        approvedAt: parseTimestamp(raw.approvedAt),
+        reason: String(raw.reason || '')
+      };
+    }
+
+    function updateSheetSyncUI(state, detailMsg) {
+      sheetSyncState = state;
+      const btn = document.getElementById('sheetSyncBtn');
+      const dot = document.getElementById('sheetSyncDot');
+      const label = document.getElementById('sheetSyncLabel');
+      const refreshBtn = document.getElementById('sheetRefreshBtn');
+      const refreshIcon = document.getElementById('sheetRefreshIcon');
+      const modalStatus = document.getElementById('sheetModalStatus');
+      const disconnectBtn = document.getElementById('btnDisconnectSheet');
+      const hasUrl = Boolean(getSheetUrl());
+
+      if (refreshBtn) refreshBtn.classList.toggle('hidden', !hasUrl);
+      if (disconnectBtn) disconnectBtn.classList.toggle('hidden', !hasUrl);
+
+      if (!hasUrl || state === 'unconfigured') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = 'Connect Google Sheet';
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+        if (modalStatus && detailMsg) modalStatus.textContent = detailMsg;
+        return;
+      }
+
+      if (state === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-blue-500 animate-pulse';
+        label.textContent = 'Syncing Sheet...';
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (refreshIcon) refreshIcon.classList.add('animate-spin');
+      } else if (state === 'synced') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.textContent = 'Sheet Connected';
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100/70 text-emerald-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      } else if (state === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+        label.textContent = 'Sheet Sync Error';
+        btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100/70 text-red-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer';
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+
+      if (modalStatus && detailMsg) {
+        modalStatus.textContent = detailMsg;
+      }
+    }
+
+    function openSheetModal() {
+      const dialog = document.getElementById('sheetSettingsDialog');
+      const input = document.getElementById('sheetWebAppUrlInput');
+      const url = getSheetUrl();
+      input.value = url;
+      if (url && sheetLastSyncedAt) {
+        updateSheetSyncUI(sheetSyncState, `Connected. Last synced at ${formatDateTime(sheetLastSyncedAt)}.`);
+      } else if (!url) {
+        updateSheetSyncUI('unconfigured', 'Paste the deployed Web App URL from Extensions → Apps Script in your Google Sheet.');
+      }
+      dialog.showModal();
+    }
+
+    function closeSheetModal() {
+      const dialog = document.getElementById('sheetSettingsDialog');
+      if (dialog.open) dialog.close();
+    }
+
+    async function loadFromGoogleSheet({ silent = false } = {}) {
+      const url = getSheetUrl();
+      if (!url) {
+        updateSheetSyncUI('unconfigured');
+        return false;
+      }
+
+      updateSheetSyncUI('syncing', 'Fetching rows from Google Sheet...');
+      try {
+        const separator = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${separator}action=list&_t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.requisitions)) {
+          throw new Error((data && data.error) || 'Invalid response from Apps Script');
+        }
+
+        requisitions = data.requisitions.map(normalizeRequisition);
+        saveRequisitions();
+        renderAll();
+        sheetLastSyncedAt = Date.now();
+        updateSheetSyncUI('synced', `Synced ${requisitions.length} row(s) from Google Sheet at ${formatDateTime(sheetLastSyncedAt)}.`);
+        if (!silent) {
+          showToast(`Loaded ${requisitions.length} requisition(s) from Google Sheet.`, 'success');
+        }
+        return true;
+      } catch (err) {
+        console.error('Google Sheet GET error:', err);
+        updateSheetSyncUI('error', `Sync failed: ${err.message}. Check Web App access ("Anyone") and URL.`);
+        if (!silent) {
+          showToast(`Google Sheet sync failed: ${err.message}`, 'error');
+        }
+        return false;
+      }
+    }
+
+    async function postToGoogleSheet(payload) {
+      const url = getSheetUrl();
+      if (!url) return null;
+
+      updateSheetSyncUI('syncing');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          // text/plain avoids CORS preflight OPTIONS requests unsupported by Google Apps Script
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || 'Apps Script rejected the update');
+        }
+        sheetLastSyncedAt = Date.now();
+        updateSheetSyncUI('synced', `Last synced at ${formatDateTime(sheetLastSyncedAt)}.`);
+        return data;
+      } catch (err) {
+        console.error('Google Sheet POST error:', err);
+        updateSheetSyncUI('error', `Sync failed: ${err.message}`);
+        showToast(`Could not sync to Google Sheet (${err.message}). Saved locally.`, 'warning');
+        return null;
+      }
+    }
+
+    async function saveAndTestSheetUrl() {
+      const input = document.getElementById('sheetWebAppUrlInput');
+      const url = input.value.trim();
+
+      if (!url) {
+        showToast('Please paste your Google Apps Script Web App URL.', 'warning');
+        input.focus();
+        return;
+      }
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+        showToast('URL should look like https://script.google.com/macros/s/.../exec', 'warning');
+        input.focus();
+        return;
+      }
+
+      setSheetUrl(url);
+      const ok = await loadFromGoogleSheet({ silent: false });
+      if (ok) {
+        closeSheetModal();
+      }
+    }
+
+    async function pushAllToGoogleSheet() {
+      const url = getSheetUrl();
+      if (!url) {
+        const inputVal = document.getElementById('sheetWebAppUrlInput').value.trim();
+        if (!inputVal) {
+          showToast('Save a Google Sheet Web App URL first.', 'warning');
+          return;
+        }
+        setSheetUrl(inputVal);
+      }
+
+      const data = await postToGoogleSheet({ action: 'replace_all', requisitions });
+      if (data) {
+        showToast(`Pushed ${requisitions.length} row(s) to Google Sheet!`, 'success');
+        closeSheetModal();
+      }
+    }
+
+    function disconnectGoogleSheet() {
+      setSheetUrl('');
+      sheetLastSyncedAt = null;
+      updateSheetSyncUI('unconfigured', 'Disconnected. Changes are saved locally in this browser only.');
+      showToast('Disconnected from Google Sheet.', 'info');
+      closeSheetModal();
+    }
+
+    /**
+     * Generates initial realistic sample entries:
+     * 1. Pending Approval
+     * 2. Approved > 2 days ago (triggers immediate blinking HR Escalation alert)
+     * 3. Ordered
+     */
+    function getInitialSeedData() {
+      const now = Date.now();
+      const threeDaysAgo = now - (74 * 60 * 60 * 1000); // 74 hours ago (~3.1 days)
+      const fourDaysAgo = now - (96 * 60 * 60 * 1000);
+      const oneDayAgo = now - (26 * 60 * 60 * 1000);
+      const fiveHoursAgo = now - (5 * 60 * 60 * 1000);
+
+      return [
+        {
+          id: 'REQ-101',
+          createdAt: fourDaysAgo,
+          employeeName: 'Ananya Sharma',
+          department: 'IT',
+          item: 'Dell UltraSharp 27" USB-C Monitor (2 Units)',
+          quantity: 2,
+          urgency: 'High',
+          requiredBy: formatDateISO(new Date(now + 2 * 86400000)),
+          notes: 'New developer workstation setup for client deployment.',
+          status: 'Approved',
+          approvedAt: threeDaysAgo,
+          reason: ''
+        },
+        {
+          id: 'REQ-102',
+          createdAt: fiveHoursAgo,
+          employeeName: 'Vikram Mehta',
+          department: 'Accounting',
+          item: 'Tally Prime Gold Multi-User Annual Renewal',
+          quantity: 1,
+          urgency: 'Critical',
+          requiredBy: formatDateISO(new Date(now + 1 * 86400000)),
+          notes: 'GST filing and audit compliance renewal due this week.',
+          status: 'Pending Approval',
+          approvedAt: null,
+          reason: ''
+        },
+        {
+          id: 'REQ-103',
+          createdAt: oneDayAgo,
+          employeeName: 'Priya Nair',
+          department: 'Operations',
+          item: 'HP LaserJet Pro Toner Cartridges (Black & Cyan)',
+          quantity: 4,
+          urgency: 'Normal',
+          requiredBy: formatDateISO(new Date(now + 4 * 86400000)),
+          notes: 'Dispatch and invoice printing stock replenishment.',
+          status: 'Ordered',
+          approvedAt: oneDayAgo + (2 * 3600000),
+          reason: 'PO #LC-8842 placed with authorized HP partner.'
+        }
+      ];
+    }
+
+    /**
+     * Load data from localStorage or seed on first visit
+     */
+    function loadRequisitions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+          requisitions = JSON.parse(raw);
+        } else {
+          requisitions = getInitialSeedData();
+          saveRequisitions();
+        }
+      } catch (err) {
+        console.error('Error reading storage:', err);
+        requisitions = getInitialSeedData();
+      }
+    }
+
+    function saveRequisitions() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(requisitions));
+      } catch (err) {
+        console.error('Error saving storage:', err);
+      }
+    }
+
+    /**
+     * Calculates whether a requisition breaches the 48-hour (2-day) SLA
+     * Triggers if status is 'Approved' or 'Not Ordered' and approvedAt > 48 hours ago.
+     */
+    function getDelayMetrics(req) {
+      if (!req.approvedAt) {
+        return { isDelayed: false, hoursElapsed: 0, daysElapsed: 0 };
+      }
+      const eligibleStatuses = ['Approved', 'Not Ordered'];
+      const elapsedMs = Date.now() - req.approvedAt;
+      const hoursElapsed = Math.floor(elapsedMs / (1000 * 60 * 60));
+      const daysElapsed = +(elapsedMs / (1000 * 60 * 60 * 24)).toFixed(1);
+      const isDelayed = eligibleStatuses.includes(req.status) && elapsedMs > FORTY_EIGHT_HOURS_MS;
+
+      return { isDelayed, hoursElapsed, daysElapsed };
+    }
+
+    /**
+     * Generates next sequential Ticket ID (REQ-101, REQ-102, ...)
+     */
+    function getNextTicketId() {
+      if (!requisitions.length) return 'REQ-101';
+      const maxNum = requisitions.reduce((max, r) => {
+        const num = parseInt(String(r.id).replace(/\D/g, ''), 10);
+        return !isNaN(num) && num > max ? num : max;
+      }, 100);
+      return `REQ-${maxNum + 1}`;
+    }
+
+    /**
+     * Formatting Helpers
+     */
+    function formatDateTime(ts) {
+      if (!ts) return '—';
+      const d = new Date(ts);
+      return d.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }) + ' ' + d.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * Tab Navigation
+     */
+    function switchTab(tab) {
+      const viewForm = document.getElementById('viewForm');
+      const viewBoard = document.getElementById('viewBoard');
+      const btnForm = document.getElementById('tabBtnForm');
+      const btnBoard = document.getElementById('tabBtnBoard');
+
+      if (tab === 'form') {
+        viewForm.classList.remove('hidden');
+        viewBoard.classList.add('hidden');
+        btnForm.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-indigo-700 shadow-xs';
+        btnBoard.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+        document.getElementById('previewTicketId').textContent = getNextTicketId();
+        const defaultReqDate = new Date(Date.now() + 3 * 86400000);
+        if (!document.getElementById('requiredBy').value) {
+          document.getElementById('requiredBy').value = formatDateISO(defaultReqDate);
+        }
+      } else {
+        viewBoard.classList.remove('hidden');
+        viewForm.classList.add('hidden');
+        btnBoard.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-indigo-700 shadow-xs';
+        btnForm.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+        renderAll();
+      }
+    }
+
+    /**
+     * Handle Employee Requirement Form Submission
+     */
+    async function handleFormSubmit(event) {
+      event.preventDefault();
+      const ticketId = getNextTicketId();
+      const empName = document.getElementById('empName').value.trim();
+      const department = document.getElementById('empDept').value;
+      const item = document.getElementById('itemDesc').value.trim();
+      const quantity = parseInt(document.getElementById('itemQty').value, 10) || 1;
+      const urgency = document.getElementById('itemUrgency').value;
+      const requiredBy = document.getElementById('requiredBy').value;
+      const notes = document.getElementById('itemNotes').value.trim();
+
+      const newReq = {
+        id: ticketId,
+        createdAt: Date.now(),
+        employeeName: empName,
+        department,
+        item,
+        quantity,
+        urgency,
+        requiredBy,
+        notes,
+        status: 'Pending Approval',
+        approvedAt: null,
+        reason: ''
+      };
+
+      requisitions.unshift(newReq);
+      saveRequisitions();
+      renderAll();
+
+      // Reset form & update next Ticket ID
+      document.getElementById('requisitionForm').reset();
+      document.getElementById('itemQty').value = 1;
+      document.getElementById('previewTicketId').textContent = getNextTicketId();
+
+      // Show Success Card with Management Email & Copy options
+      const successCard = document.getElementById('submissionSuccessCard');
+      document.getElementById('lastCreatedId').textContent = newReq.id;
+      document.getElementById('lastCreatedSummary').textContent =
+        `${newReq.employeeName} (${newReq.department}) requested ${newReq.quantity}x "${newReq.item}" [${newReq.urgency} Urgency].`;
+      successCard.classList.remove('hidden');
+
+      document.getElementById('btnEmailMgmt').onclick = () => triggerManagementEmail(newReq);
+      document.getElementById('btnCopySummary').onclick = () => copyTicketSummary(newReq);
+
+      if (getSheetUrl()) {
+        showToast(`Submitting ${ticketId} to Management & Google Sheet...`, 'info');
+        const res = await postToGoogleSheet({ action: 'create', requisition: newReq });
+        if (res && res.requisition) {
+          if (res.requisition.id && res.requisition.id !== newReq.id) {
+            newReq.id = res.requisition.id;
+            saveRequisitions();
+            renderAll();
+            document.getElementById('lastCreatedId').textContent = newReq.id;
+            document.getElementById('previewTicketId').textContent = getNextTicketId();
+          }
+          showToast(`Requisition ${newReq.id} saved to Google Sheet!`, 'success');
+        }
+      } else {
+        showToast(`Requisition ${ticketId} submitted to Management!`, 'success');
+      }
+    }
+
+    /**
+     * Opens pre-filled Outlook/default mail draft to Management
+     */
+    function triggerManagementEmail(req) {
+      const subject = encodeURIComponent(`[Approval Needed] ${req.id}: ${req.item} (${req.department})`);
+      const body = encodeURIComponent(
+        `Hello Management Team,\n\n` +
+        `A new employee purchase requirement has been raised on the Latrobe Procurement Desk:\n\n` +
+        `• Ticket ID: ${req.id}\n` +
+        `• Employee: ${req.employeeName} (${req.department})\n` +
+        `• Requirement: ${req.item}\n` +
+        `• Quantity: ${req.quantity}\n` +
+        `• Urgency: ${req.urgency}\n` +
+        `• Required By: ${req.requiredBy}\n` +
+        `• Justification: ${req.notes || 'N/A'}\n\n` +
+        `Please review and approve on the Latrobe Requisition Board.\n` +
+        `Note: Approved items un-ordered for > 48 hours automatically escalate to HR.`
+      );
+      window.location.href = `mailto:management@latrobecomputing.com?subject=${subject}&body=${body}`;
+    }
+
+    /**
+     * Copies formatted summary using document.execCommand('copy') for iframe compatibility
+     */
+    function copyTicketSummary(req) {
+      const text =
+        `LATROBE REQUISITION ${req.id} | Status: ${req.status}\n` +
+        `Employee: ${req.employeeName} (${req.department})\n` +
+        `Item: ${req.item} (Qty: ${req.quantity}) | Urgency: ${req.urgency}\n` +
+        `Required By: ${req.requiredBy}\n` +
+        `Notes: ${req.notes || 'N/A'}`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied ${req.id} summary for Outlook / Teams!`, 'info');
+      } catch (e) {
+        showToast('Could not copy text automatically.', 'error');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    /**
+     * Update Requisition Status & Auto-Timestamp Approval
+     */
+    function updateStatus(id, newStatus) {
+      const req = requisitions.find(r => r.id === id);
+      if (!req) return;
+
+      const prevStatus = req.status;
+      req.status = newStatus;
+
+      // Timestamp when moved to Approved
+      if (newStatus === 'Approved' && !req.approvedAt) {
+        req.approvedAt = Date.now();
+      } else if (newStatus === 'Pending Approval') {
+        req.approvedAt = null;
+      }
+
+      saveRequisitions();
+      renderAll();
+      postToGoogleSheet({ action: 'upsert', requisition: req });
+
+      if (newStatus === 'Not Ordered' && !req.reason.trim()) {
+        showToast(`${id} marked "Not Ordered". Please enter why in the Reason column.`, 'warning');
+      } else if (prevStatus !== newStatus) {
+        showToast(`${id} updated to "${newStatus}"`, 'success');
+      }
+    }
+
+    /**
+     * Update Reason / Remarks field inline (debounced Google Sheet sync)
+     */
+    function updateReason(id, value) {
+      const req = requisitions.find(r => r.id === id);
+      if (!req) return;
+      req.reason = value;
+      saveRequisitions();
+      // Re-evaluate row styling smoothly without losing focus
+      const inputEl = document.getElementById(`reason-${id}`);
+      const { isDelayed } = getDelayMetrics(req);
+      const needsReason = (req.status === 'Not Ordered' || isDelayed) && !req.reason.trim();
+      if (inputEl) {
+        if (needsReason) {
+          inputEl.classList.add('border-red-500', 'bg-red-50/70', 'ring-1', 'ring-red-400');
+          inputEl.classList.remove('border-slate-300');
+        } else {
+          inputEl.classList.remove('border-red-500', 'bg-red-50/70', 'ring-1', 'ring-red-400');
+          inputEl.classList.add('border-slate-300');
+        }
+      }
+
+      if (getSheetUrl()) {
+        clearTimeout(reasonSyncTimers[id]);
+        reasonSyncTimers[id] = setTimeout(() => {
+          delete reasonSyncTimers[id];
+          postToGoogleSheet({ action: 'upsert', requisition: req });
+        }, 700);
+      }
+    }
+
+    /**
+     * Simulate +2 Days (50 hours) shift on approval timestamp to test HR Escalation in real time
+     */
+    function simulateTwoDayDelay(id) {
+      const req = requisitions.find(r => r.id === id);
+      if (!req) return;
+
+      if (req.status === 'Pending Approval') {
+        req.status = 'Approved';
+      }
+      const baseTime = req.approvedAt || Date.now();
+      // Shift back by 50 hours so it cleanly crosses the 48-hour (2-day) SLA threshold
+      req.approvedAt = baseTime - (50 * 60 * 60 * 1000);
+
+      saveRequisitions();
+      renderAll();
+      postToGoogleSheet({ action: 'upsert', requisition: req });
+      showToast(`Simulated +2 Days delay on ${id} — HR Escalation Alert triggered!`, 'error');
+    }
+
+    /**
+     * Send Individual HR Escalation Email
+     */
+    function escalateSingleToHR(id) {
+      const req = requisitions.find(r => r.id === id);
+      if (!req) return;
+      const { daysElapsed } = getDelayMetrics(req);
+
+      const subject = encodeURIComponent(`[HR ESCALATION - DELAYED > 2 DAYS] ${req.id}: ${req.item}`);
+      const body = encodeURIComponent(
+        `URGENT HR ESCALATION NOTICE,\n\n` +
+        `The following approved employee requirement has exceeded the 48-hour (2-day) procurement SLA and has NOT been ordered:\n\n` +
+        `• Ticket ID: ${req.id}\n` +
+        `• Item: ${req.item} (Qty: ${req.quantity})\n` +
+        `• Requested By: ${req.employeeName} (${req.department})\n` +
+        `• Approved On: ${formatDateTime(req.approvedAt)} (${daysElapsed} days ago)\n` +
+        `• Current Status: ${req.status}\n` +
+        `• Stated Delay / Not-Ordered Reason: ${req.reason || 'NO REASON PROVIDED YET'}\n\n` +
+        `Please intervene immediately to ensure procurement is completed or updated.`
+      );
+      window.location.href = `mailto:hr@latrobecomputing.com?cc=management@latrobecomputing.com&subject=${subject}&body=${body}`;
+    }
+
+    /**
+     * Send Bulk HR Escalation Email from Top Banner
+     */
+    function sendBulkHrEscalationEmail() {
+      const delayedItems = requisitions.filter(r => getDelayMetrics(r).isDelayed);
+      if (!delayedItems.length) return;
+
+      const listText = delayedItems.map(r => {
+        const { daysElapsed } = getDelayMetrics(r);
+        return `- ${r.id}: ${r.item} (Qty: ${r.quantity}) | Dept: ${r.department} | Approved ${daysElapsed} days ago | Reason: ${r.reason || 'Missing reason'}`;
+      }).join('\n');
+
+      const subject = encodeURIComponent(`[HR ESCALATION] ${delayedItems.length} Approved Requisition(s) Delayed > 2 Days`);
+      const body = encodeURIComponent(
+        `Attention HR & Procurement,\n\n` +
+        `The following approved employee requirements have passed the 2-day (48-hour) ordering window:\n\n` +
+        `${listText}\n\n` +
+        `Please follow up immediately on the Latrobe Procurement & Requisition Desk.`
+      );
+      window.location.href = `mailto:hr@latrobecomputing.com?cc=management@latrobecomputing.com&subject=${subject}&body=${body}`;
+    }
+
+    /**
+     * Filtering & KPI Rendering
+     */
+    function setStatusFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        const isMatch = btn.getAttribute('data-filter') === filter;
+        if (filter === 'DELAYED' && isMatch) {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-red-600 text-white shadow-xs transition cursor-pointer';
+        } else if (isMatch) {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white shadow-xs transition cursor-pointer';
+        } else if (btn.getAttribute('data-filter') === 'DELAYED') {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-bold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition cursor-pointer';
+        } else {
+          btn.className = 'filter-pill px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+        }
+      });
+      renderBoard();
+    }
+
+    function filterDelayedFromBanner() {
+      switchTab('board');
+      setStatusFilter('DELAYED');
+    }
+
+    function renderAll() {
+      updateKPIsAndBanner();
+      renderBoard();
+    }
+
+    function updateKPIsAndBanner() {
+      const total = requisitions.length;
+      const pending = requisitions.filter(r => r.status === 'Pending Approval').length;
+      const approved = requisitions.filter(r => r.status === 'Approved').length;
+      const ordered = requisitions.filter(r => r.status === 'Ordered').length;
+      const received = requisitions.filter(r => r.status === 'Received').length;
+      const delayedList = requisitions.filter(r => getDelayMetrics(r).isDelayed);
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiPending').textContent = pending;
+      document.getElementById('kpiApproved').textContent = approved;
+      document.getElementById('kpiDelayed').textContent = delayedList.length;
+      document.getElementById('kpiOrdered').textContent = ordered;
+      document.getElementById('kpiReceived').textContent = received;
+
+      // Style Delayed KPI Card
+      const delayedCard = document.getElementById('kpiDelayedCard');
+      const delayedLabel = document.getElementById('kpiDelayedLabel');
+      const delayedVal = document.getElementById('kpiDelayed');
+      const delayedDot = document.getElementById('kpiDelayedDot');
+
+      if (delayedList.length > 0) {
+        delayedCard.className = 'hr-banner-blink p-4 rounded-2xl border border-red-700 text-white shadow-md transition cursor-pointer';
+        delayedLabel.className = 'text-xs font-bold text-white uppercase tracking-wider';
+        delayedVal.className = 'text-2xl font-extrabold text-white mt-1';
+        delayedDot.classList.remove('hidden');
+      } else {
+        delayedCard.className = 'bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-red-300 transition cursor-pointer';
+        delayedLabel.className = 'text-xs font-bold text-red-700 uppercase tracking-wider';
+        delayedVal.className = 'text-2xl font-extrabold text-red-600 mt-1';
+        delayedDot.classList.add('hidden');
+      }
+
+      // Top Sticky HR Escalation Banner
+      const banner = document.getElementById('hrEscalationBanner');
+      const bannerText = document.getElementById('hrEscalationText');
+      const bannerCount = document.getElementById('bannerDelayedCount');
+
+      if (delayedList.length > 0) {
+        banner.classList.remove('hidden');
+        bannerCount.textContent = delayedList.length;
+        const firstItem = delayedList[0];
+        const { daysElapsed } = getDelayMetrics(firstItem);
+        if (delayedList.length === 1) {
+          bannerText.textContent = `${firstItem.id} ("${firstItem.item}" for ${firstItem.department}) approved ${daysElapsed} days ago (> 48 hrs) is still NOT ORDERED!`;
+        } else {
+          bannerText.textContent = `${delayedList.length} approved requests (including ${firstItem.id}: "${firstItem.item}" — ${daysElapsed} days ago) are still NOT ORDERED!`;
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderBoard() {
+      const tbody = document.getElementById('requisitionTableBody');
+      const emptyState = document.getElementById('emptyState');
+      const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+      const filtered = requisitions.filter(req => {
+        const { isDelayed } = getDelayMetrics(req);
+
+        if (currentFilter === 'DELAYED' && !isDelayed) return false;
+        if (currentFilter !== 'ALL' && currentFilter !== 'DELAYED' && req.status !== currentFilter) return false;
+
+        if (query) {
+          const haystack = `${req.id} ${req.employeeName} ${req.department} ${req.item} ${req.status} ${req.reason}`.toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(req => {
+        const { isDelayed, daysElapsed, hoursElapsed } = getDelayMetrics(req);
+        const needsReason = (req.status === 'Not Ordered' || isDelayed) && !req.reason.trim();
+
+        const urgencyBadge = {
+          'Normal': 'bg-slate-100 text-slate-700',
+          'High': 'bg-amber-100 text-amber-800',
+          'Critical': 'bg-rose-100 text-rose-800 font-bold'
+        }[req.urgency] || 'bg-slate-100 text-slate-700';
+
+        const statusSelectStyle = {
+          'Pending Approval': 'bg-amber-50 text-amber-800 border-amber-300',
+          'Approved': 'bg-blue-50 text-blue-800 border-blue-300',
+          'Ordered': 'bg-indigo-50 text-indigo-800 border-indigo-300',
+          'Received': 'bg-emerald-50 text-emerald-800 border-emerald-300',
+          'Not Ordered': 'bg-red-50 text-red-800 border-red-300'
+        }[req.status] || 'bg-white text-slate-800 border-slate-300';
+
+        const rowBgClass = isDelayed
+          ? 'bg-red-50/85 hover:bg-red-100/70 transition'
+          : 'hover:bg-slate-50/90 transition';
+
+        return `
+          <tr class="${rowBgClass}">
+            <!-- Ticket & Date -->
+            <td class="py-3.5 px-4 align-top whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-slate-900 text-xs sm:text-sm">${escapeHTML(req.id)}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] uppercase tracking-wide ${urgencyBadge}">
+                  ${escapeHTML(req.urgency)}
+                </span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1">Raised: ${formatDateTime(req.createdAt)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Need by: ${escapeHTML(req.requiredBy || '—')}</div>
+            </td>
+
+            <!-- Employee & Dept -->
+            <td class="py-3.5 px-4 align-top whitespace-nowrap">
+              <div class="font-semibold text-slate-900 text-xs sm:text-sm">${escapeHTML(req.employeeName)}</div>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-medium">
+                ${escapeHTML(req.department)}
+              </span>
+            </td>
+
+            <!-- Item & Qty -->
+            <td class="py-3.5 px-4 align-top max-w-xs">
+              <div class="font-semibold text-slate-900 text-xs sm:text-sm leading-snug">
+                ${escapeHTML(req.item)}
+              </div>
+              <div class="text-xs text-slate-600 mt-1">
+                Qty: <span class="font-bold text-slate-900">${req.quantity}</span>
+              </div>
+              ${req.notes ? `<div class="text-[11px] text-slate-500 mt-1 line-clamp-2" title="${escapeHTML(req.notes)}">${escapeHTML(req.notes)}</div>` : ''}
+            </td>
+
+            <!-- Approval & SLA -->
+            <td class="py-3.5 px-4 align-top whitespace-nowrap">
+              ${req.approvedAt ? `
+                <div class="text-xs text-slate-700 font-medium">${formatDateTime(req.approvedAt)}</div>
+                <div class="text-[11px] ${isDelayed ? 'text-red-700 font-bold' : 'text-slate-500'} mt-0.5">
+                  ${daysElapsed} days (${hoursElapsed} hrs) since approval
+                </div>
+              ` : `
+                <span class="text-xs text-slate-400 italic">Awaiting approval</span>
+              `}
+              ${isDelayed ? `
+                <div class="mt-1.5">
+                  <span class="hr-badge-blink inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider shadow-2xs">
+                    🚨 DELAYED &gt; 2 DAYS - HR ALERT
+                  </span>
+                </div>
+              ` : ''}
+            </td>
+
+            <!-- Status Dropdown -->
+            <td class="py-3.5 px-4 align-top whitespace-nowrap">
+              <select onchange="updateStatus('${req.id}', this.value)"
+                class="px-2.5 py-1.5 rounded-xl border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer ${statusSelectStyle}">
+                <option value="Pending Approval" ${req.status === 'Pending Approval' ? 'selected' : ''}>Pending Approval</option>
+                <option value="Approved" ${req.status === 'Approved' ? 'selected' : ''}>Approved</option>
+                <option value="Ordered" ${req.status === 'Ordered' ? 'selected' : ''}>Ordered</option>
+                <option value="Received" ${req.status === 'Received' ? 'selected' : ''}>Received</option>
+                <option value="Not Ordered" ${req.status === 'Not Ordered' ? 'selected' : ''}>Not Ordered</option>
+              </select>
+            </td>
+
+            <!-- Reason / Remarks Input -->
+            <td class="py-3.5 px-4 align-top">
+              <input
+                id="reason-${req.id}"
+                type="text"
+                value="${escapeHTML(req.reason)}"
+                oninput="updateReason('${req.id}', this.value)"
+                placeholder="${(req.status === 'Not Ordered' || isDelayed) ? 'REQUIRED: Why is it not ordered?' : 'PO #, vendor, or delay reason...'}"
+                class="w-full px-2.5 py-1.5 rounded-xl border text-xs transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  needsReason
+                    ? 'border-red-500 bg-red-50/70 ring-1 ring-red-400 placeholder-red-600 font-medium'
+                    : 'border-slate-300 bg-white text-slate-800'
+                }"
+              />
+              ${needsReason ? `<p class="text-[10px] font-semibold text-red-600 mt-1">⚠ Mandatory: Explain delay / non-order</p>` : ''}
+            </td>
+
+            <!-- Action Buttons -->
+            <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+              <div class="inline-flex flex-wrap justify-end gap-1.5">
+                ${req.status === 'Pending Approval' ? `
+                  <button onclick="updateStatus('${req.id}', 'Approved')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
+                    Approve
+                  </button>
+                ` : ''}
+
+                ${(req.status === 'Approved' || req.status === 'Not Ordered') ? `
+                  <button onclick="updateStatus('${req.id}', 'Ordered')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer">
+                    Mark Ordered
+                  </button>
+                ` : ''}
+
+                ${req.status === 'Ordered' ? `
+                  <button onclick="updateStatus('${req.id}', 'Received')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+                    Mark Received
+                  </button>
+                ` : ''}
+
+                ${(req.status === 'Pending Approval' || req.status === 'Approved' || req.status === 'Not Ordered') ? `
+                  <button onclick="simulateTwoDayDelay('${req.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-semibold transition cursor-pointer" title="Shift approval timestamp back by 50 hours to test HR Blink Alert">
+                    Simulate +2 Days
+                  </button>
+                ` : ''}
+
+                ${isDelayed ? `
+                  <button onclick="escalateSingleToHR('${req.id}')" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition cursor-pointer">
+                    Escalate to HR
+                  </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Direct Excel (.xlsx) Export via SheetJS
+     */
+    function exportToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel export library is still loading. Please try again in a moment.', 'error');
+        return;
+      }
+
+      if (!requisitions.length) {
+        showToast('No requisition records available to export.', 'warning');
+        return;
+      }
+
+      const rows = requisitions.map(req => {
+        const { isDelayed, daysElapsed } = getDelayMetrics(req);
+        return {
+          'Ticket ID': req.id,
+          'Date Raised': formatDateTime(req.createdAt),
+          'Employee Name': req.employeeName,
+          'Department': req.department,
+          'Item Description': req.item,
+          'Quantity': req.quantity,
+          'Urgency': req.urgency,
+          'Status': req.status,
+          'Approved Timestamp': req.approvedAt ? formatDateTime(req.approvedAt) : 'Not Approved Yet',
+          'Days Since Approval': req.approvedAt ? daysElapsed : 0,
+          'Delay Flag (Yes/No)': isDelayed ? 'Yes' : 'No',
+          'Not Ordered / Delay Reason': req.reason || (isDelayed ? 'PENDING REASON FROM PROCUREMENT' : '')
+        };
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+
+      // Auto-fit column widths cleanly
+      worksheet['!cols'] = [
+        { wch: 12 }, // Ticket ID
+        { wch: 20 }, // Date Raised
+        { wch: 20 }, // Employee Name
+        { wch: 15 }, // Department
+        { wch: 38 }, // Item Description
+        { wch: 10 }, // Quantity
+        { wch: 12 }, // Urgency
+        { wch: 18 }, // Status
+        { wch: 22 }, // Approved Timestamp
+        { wch: 20 }, // Days Since Approval
+        { wch: 18 }, // Delay Flag
+        { wch: 36 }  // Not Ordered / Delay Reason
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Requisition Tracker');
+
+      const todayStr = formatDateISO(new Date());
+      const fileName = `Requisition_Tracker_${todayStr}.xlsx`;
+      XLSX.writeFile(workbook, fileName);
+
+      showToast(`Exported ${requisitions.length} rows to ${fileName}`, 'success');
+    }
+
+    /**
+     * Modal & Sample Data Management
+     */
+    function openClearModal() {
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeClearModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    function confirmClearAllData() {
+      requisitions = [];
+      saveRequisitions();
+      closeClearModal();
+      renderAll();
+      postToGoogleSheet({ action: 'clear' });
+      showToast('All sample data cleared. Ready for live entries!', 'info');
+    }
+
+    function resetDemoData() {
+      requisitions = getInitialSeedData();
+      saveRequisitions();
+      currentFilter = 'ALL';
+      setStatusFilter('ALL');
+      renderAll();
+      postToGoogleSheet({ action: 'seed', requisitions });
+      showToast('Restored 3 demo requisitions (including 1 >2-day delayed item).', 'info');
+    }
+
+    /**
+     * Custom Toast Notifications
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        error: 'bg-red-700 text-white border-red-900',
+        warning: 'bg-amber-600 text-white border-amber-800',
+        info: 'bg-indigo-900 text-white border-indigo-500'
+      }[type] || 'bg-slate-900 text-white border-slate-700';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${styles}`;
+      toast.innerHTML = `
+        <span>${escapeHTML(message)}</span>
+        <button onclick="this.parentElement.remove()" class="text-white/70 hover:text-white font-bold cursor-pointer">✕</button>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    // Fallback for browsers without <dialog closedby="any"> support (e.g., Safari)
+    function initDialogLightDismissFallback() {
+      if ('closedBy' in HTMLDialogElement.prototype) return;
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+      }
+    }
+
+    // Initialize Application on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      initDialogLightDismissFallback();
+      loadRequisitions();
+      renderAll();
+
+      if (getSheetUrl()) {
+        loadFromGoogleSheet({ silent: true });
+      } else {
+        updateSheetSyncUI('unconfigured');
+      }
+
+      // Periodic 30-second background check for live 48-hour SLA crossings & shared Sheet updates
+      setInterval(() => {
+        renderAll();
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        const isEditing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+        const modalOpen = document.getElementById('sheetSettingsDialog').open;
+        if (getSheetUrl() && !isEditing && !modalOpen && Object.keys(reasonSyncTimers).length === 0) {
+          loadFromGoogleSheet({ silent: true });
+        }
+      }, 30000);
+    });
+  </script>
+</body>
+</html>
