@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Latrobe Procurement & Requisition Desk</title>
+  <title>Latrobe Requirement Desk</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Inter -->
@@ -130,13 +130,8 @@
             LC
           </div>
           <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Latrobe Procurement & Requisition Desk</h1>
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Standalone Portal
-              </span>
-            </div>
-            <p class="text-xs sm:text-sm text-slate-500">Direct Employee Requisition, Management Approval & Automated 48-Hr HR Escalation</p>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Latrobe Requirement Desk</h1>
+            <p class="text-xs sm:text-sm text-slate-500">Streamlined employee requests, management approvals, and 48-hour HR delay alerts</p>
           </div>
         </div>
 
@@ -1128,7 +1123,7 @@
       const subject = encodeURIComponent(`[Approval Needed] ${req.id}: ${req.item} (${req.department})`);
       const body = encodeURIComponent(
         `Hello Management Team,\n\n` +
-        `A new employee purchase requirement has been raised on the Latrobe Procurement Desk:\n\n` +
+        `A new employee requirement has been raised on the Latrobe Requirement Desk:\n\n` +
         `• Ticket ID: ${req.id}\n` +
         `• Employee: ${req.employeeName} (${req.department})\n` +
         `• Requirement: ${req.item}\n` +
@@ -1136,7 +1131,7 @@
         `• Urgency: ${req.urgency}\n` +
         `• Required By: ${req.requiredBy}\n` +
         `• Justification: ${req.notes || 'N/A'}\n\n` +
-        `Please review and approve on the Latrobe Requisition Board.\n` +
+        `Please review and approve on the Latrobe Requirement Desk.\n` +
         `Note: Approved items un-ordered for > 48 hours automatically escalate to HR.`
       );
       window.location.href = `mailto:management@latrobecomputing.com?subject=${subject}&body=${body}`;
@@ -1285,7 +1280,7 @@
         `Attention HR & Procurement,\n\n` +
         `The following approved employee requirements have passed the 2-day (48-hour) ordering window:\n\n` +
         `${listText}\n\n` +
-        `Please follow up immediately on the Latrobe Procurement & Requisition Desk.`
+        `Please follow up immediately on the Latrobe Requirement Desk.`
       );
       window.location.href = `mailto:hr@latrobecomputing.com?cc=management@latrobecomputing.com&subject=${subject}&body=${body}`;
     }

@@ -1,4 +1,4 @@
-# Latrobe Procurement & Requisition Desk
+# Latrobe Requirement Desk
 
 Standalone employee purchase requisition portal, management approval tracker, and 48-hour HR escalation board with two-way Google Sheets sync.
 
