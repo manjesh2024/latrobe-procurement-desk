@@ -167,6 +167,14 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
               </svg>
             </button>
+            <button id="sheetShareBtn" type="button" onclick="copyTeamShareLink()"
+              class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
+              title="Copy auto-connected link to share with coworkers">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+              </svg>
+              <span class="hidden sm:inline">Copy Team Link</span>
+            </button>
           </div>
 
           <!-- Export to Excel Button -->
@@ -518,16 +526,31 @@
         </button>
       </div>
 
+      <div id="teamShareSection" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-indigo-950">Share Auto-Connected Team Link</p>
+            <p class="text-[11px] text-indigo-800">Coworkers who open this link connect automatically and won't be asked again.</p>
+          </div>
+          <button type="button" onclick="copyTeamShareLink()"
+            class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer">
+            Copy Team Link
+          </button>
+        </div>
+        <input id="teamShareLinkInput" type="text" readonly onclick="this.select()"
+          class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-[11px] font-mono text-slate-700 focus:outline-none" />
+      </div>
+
       <details class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
         <summary class="font-semibold text-slate-900 cursor-pointer select-none">
           How to set up your Google Sheet (1-minute setup)
         </summary>
         <ol class="mt-2.5 space-y-1.5 list-decimal list-inside text-slate-600 leading-relaxed">
           <li>Create or open a Google Sheet and go to <strong>Extensions → Apps Script</strong>.</li>
-          <li>Paste the code from <code class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-mono">google-apps-script.gs</code> into <code class="font-mono">Code.gs</code> and save.</li>
+          <li>Paste the code from <code class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-mono">google-apps-script.gs</code> into <code class="font-mono">Code.gs</code> and save (uses tab <code class="font-mono">Requirement Desk Database</code>).</li>
           <li>Click <strong>Deploy → New deployment → Web app</strong>.</li>
           <li>Set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, then deploy and authorize.</li>
-          <li>Copy the <code class="font-mono">https://script.google.com/macros/s/.../exec</code> URL and paste it above.</li>
+          <li>Copy the <code class="font-mono">https://script.google.com/macros/s/.../exec</code> URL, paste it above, and share the <strong>Copy Team Link</strong> with your team.</li>
         </ol>
       </details>
     </div>
@@ -542,7 +565,9 @@
   <script>
     const STORAGE_KEY = 'latrobe_procurement_requisitions_v1';
     const SHEET_URL_KEY = 'latrobe_google_sheet_webapp_url_v1';
+    const DEFAULT_SHEET_URL = '';
     const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+    const VALID_APPS_SCRIPT_RE = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i;
 
     // Application State
     let requisitions = [];
@@ -556,9 +581,10 @@
      */
     function getSheetUrl() {
       try {
-        return (localStorage.getItem(SHEET_URL_KEY) || '').trim();
+        const stored = (localStorage.getItem(SHEET_URL_KEY) || '').trim();
+        return stored || DEFAULT_SHEET_URL.trim();
       } catch (e) {
-        return '';
+        return DEFAULT_SHEET_URL.trim();
       }
     }
 
@@ -571,6 +597,69 @@
         }
       } catch (e) {
         console.error('Could not save Google Sheet URL:', e);
+      }
+    }
+
+    /**
+     * Auto-configures Google Sheet URL when opened via a shared Team Link (#sheet=... or ?sheet=...)
+     * and cleans the URL bar so coworkers stay connected on future visits.
+     */
+    function consumeSheetUrlFromLocation() {
+      try {
+        let incoming = '';
+        const hash = window.location.hash || '';
+        if (hash.includes('sheet=')) {
+          const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+          incoming = (hashParams.get('sheet') || '').trim();
+        }
+        if (!incoming && window.location.search) {
+          const searchParams = new URLSearchParams(window.location.search);
+          incoming = (searchParams.get('sheet') || '').trim();
+        }
+        if (incoming && VALID_APPS_SCRIPT_RE.test(incoming)) {
+          setSheetUrl(incoming);
+          const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', cleanUrl);
+          }
+          return true;
+        }
+      } catch (e) {
+        console.error('Could not parse shared Google Sheet URL:', e);
+      }
+      return false;
+    }
+
+    function buildTeamShareUrl() {
+      const sheetUrl = getSheetUrl();
+      if (!sheetUrl) return '';
+      const base = `${window.location.origin}${window.location.pathname}`;
+      return `${base}#sheet=${encodeURIComponent(sheetUrl)}`;
+    }
+
+    async function copyTeamShareLink() {
+      const shareUrl = buildTeamShareUrl();
+      if (!shareUrl) {
+        showToast('Connect your Google Sheet first to generate a Team Link.', 'warning');
+        openSheetModal();
+        return;
+      }
+
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+        } else {
+          const tempInput = document.createElement('textarea');
+          tempInput.value = shareUrl;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+        }
+        showToast('Copied auto-connected Team Link! Anyone opening it connects automatically.', 'success');
+      } catch (e) {
+        openSheetModal();
+        showToast('Copy the Team Link shown in the Google Sheet modal.', 'info');
       }
     }
 
@@ -606,13 +695,23 @@
       const dot = document.getElementById('sheetSyncDot');
       const label = document.getElementById('sheetSyncLabel');
       const refreshBtn = document.getElementById('sheetRefreshBtn');
+      const shareBtn = document.getElementById('sheetShareBtn');
+      const teamShareSection = document.getElementById('teamShareSection');
+      const teamShareInput = document.getElementById('teamShareLinkInput');
       const refreshIcon = document.getElementById('sheetRefreshIcon');
       const modalStatus = document.getElementById('sheetModalStatus');
       const disconnectBtn = document.getElementById('btnDisconnectSheet');
       const hasUrl = Boolean(getSheetUrl());
 
       if (refreshBtn) refreshBtn.classList.toggle('hidden', !hasUrl);
+      if (shareBtn) shareBtn.classList.toggle('hidden', !hasUrl);
       if (disconnectBtn) disconnectBtn.classList.toggle('hidden', !hasUrl);
+      if (teamShareSection) {
+        teamShareSection.classList.toggle('hidden', !hasUrl);
+        if (hasUrl && teamShareInput) {
+          teamShareInput.value = buildTeamShareUrl();
+        }
+      }
 
       if (!hasUrl || state === 'unconfigured') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-500';
@@ -652,7 +751,9 @@
       input.value = url;
       if (url && sheetLastSyncedAt) {
         updateSheetSyncUI(sheetSyncState, `Connected. Last synced at ${formatDateTime(sheetLastSyncedAt)}.`);
-      } else if (!url) {
+      } else if (url) {
+        updateSheetSyncUI(sheetSyncState, 'Connected via configured Google Sheet Web App URL.');
+      } else {
         updateSheetSyncUI('unconfigured', 'Paste the deployed Web App URL from Extensions → Apps Script in your Google Sheet.');
       }
       dialog.showModal();
@@ -743,7 +844,7 @@
         input.focus();
         return;
       }
-      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+      if (!VALID_APPS_SCRIPT_RE.test(url)) {
         showToast('URL should look like https://script.google.com/macros/s/.../exec', 'warning');
         input.focus();
         return;
@@ -1576,11 +1677,16 @@
     // Initialize Application on Load
     window.addEventListener('DOMContentLoaded', () => {
       initDialogLightDismissFallback();
+      const autoConnected = consumeSheetUrlFromLocation();
       loadRequisitions();
       renderAll();
 
       if (getSheetUrl()) {
-        loadFromGoogleSheet({ silent: true });
+        loadFromGoogleSheet({ silent: true }).then((ok) => {
+          if (autoConnected && ok) {
+            showToast('Connected to shared Google Sheet automatically!', 'success');
+          }
+        });
       } else {
         updateSheetSyncUI('unconfigured');
       }
