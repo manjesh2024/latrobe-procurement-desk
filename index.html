@@ -950,13 +950,15 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw !== null) {
           requisitions = JSON.parse(raw);
+        } else if (getSheetUrl()) {
+          requisitions = [];
         } else {
           requisitions = getInitialSeedData();
           saveRequisitions();
         }
       } catch (err) {
         console.error('Error reading storage:', err);
-        requisitions = getInitialSeedData();
+        requisitions = getSheetUrl() ? [] : getInitialSeedData();
       }
     }
 

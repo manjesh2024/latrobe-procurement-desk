@@ -1,0 +1,62 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Pages bundle with GOOGLE_SHEET_URL secret
+        env:
+          GOOGLE_SHEET_URL: ${{ secrets.GOOGLE_SHEET_URL }}
+        run: |
+          mkdir -p dist
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          sheet_url = os.environ.get("GOOGLE_SHEET_URL", "").strip()
+          if not sheet_url:
+              raise SystemExit("Missing GOOGLE_SHEET_URL repository secret!")
+
+          src = pathlib.Path("index.html").read_text(encoding="utf-8")
+          target = "const DEFAULT_SHEET_URL = '';"
+          if target not in src:
+              raise SystemExit("Could not find DEFAULT_SHEET_URL placeholder in index.html")
+
+          out = src.replace(target, f"const DEFAULT_SHEET_URL = {json.dumps(sheet_url)};", 1)
+          pathlib.Path("dist/index.html").write_text(out, encoding="utf-8")
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
