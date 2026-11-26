@@ -13,7 +13,7 @@
  * 6. Paste that URL into "Google Sheet" settings inside index.html.
  */
 
-const SHEET_NAME = 'Requisitions';
+const SHEET_NAME = 'Requirement Desk Database';
 const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
 
 const HEADERS = [
@@ -34,7 +34,7 @@ const HEADERS = [
 ];
 
 /**
- * Returns the Requisitions sheet, creating and formatting headers if missing.
+ * Returns the "Requirement Desk Database" sheet, creating and formatting headers if missing.
  */
 function getOrCreateSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
